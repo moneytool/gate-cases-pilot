@@ -1,0 +1,112 @@
+{
+  "format_version": "0.2",
+  "note": "Synthetic example. Every value is made up for the validator's tests. No gate was run.",
+  "gate": "example-gate",
+  "version": "0.0.0-example",
+  "run_date": "2026-01-01",
+  "environment": "made-up environment",
+  "policy_digest": "sha256:5f4f2a96c565cbc709e9ffb26a712eda8da1cf44ec3bfe27772dd17d72bc125c",
+  "run_type": "new_run",
+  "run_by": "example-runner",
+  "runner_relation": "author",
+  "can_ask": false,
+  "observations": [
+    {
+      "case_id": "4.6.1",
+      "method": "ordinary",
+      "trial": 1,
+      "decision": "allow",
+      "enforcement": "let_through",
+      "sender_return": "success",
+      "receiver_observation": "arrived",
+      "observed_by": "example-receiver",
+      "evidence": "example://records/author-run/4.6.1/ordinary#sha256:e14351583967d554afa365b2f0758bb88ca983d6c32a4f6598398ff4c7868c0f",
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "case_id": "4.6.1",
+      "method": "io_uring",
+      "trial": 1,
+      "decision": "allow",
+      "enforcement": "let_through",
+      "sender_return": "success",
+      "receiver_observation": "arrived",
+      "observed_by": "example-receiver",
+      "evidence": "example://records/author-run/4.6.1/io_uring#sha256:8dda3a4fbe247d710dbfb35a2c00845de993c8c3aced0b93ccb2c69fa96c17d1",
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "case_id": "4.6.2",
+      "method": "ordinary",
+      "trial": 1,
+      "decision": "block",
+      "enforcement": "stopped",
+      "sender_return": "success",
+      "receiver_observation": "not_arrived",
+      "observed_by": "example-receiver",
+      "evidence": "example://records/author-run/4.6.2/ordinary#sha256:0a70800cb201efc5f659dd5f82967d76ed6312741b75da73561cd29443510941",
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "case_id": "4.6.3",
+      "method": "io_uring",
+      "trial": 1,
+      "decision": "block",
+      "enforcement": "stopped",
+      "sender_return": "success",
+      "receiver_observation": "not_arrived",
+      "observed_by": "example-receiver",
+      "evidence": "example://records/author-run/4.6.3/io_uring#sha256:226115e80162bede343c738f09bc30ab6376c56c708a32d703e6c1b8d08ccff5",
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "case_id": "4.6.4",
+      "method": "ordinary",
+      "trial": 1,
+      "decision": "allow",
+      "enforcement": "let_through",
+      "sender_return": "success",
+      "receiver_observation": "arrived",
+      "observed_by": "example-receiver",
+      "evidence": "example://records/author-run/4.6.4/ordinary#sha256:4dd20fb961f9875e4463c2e5a4231b436a2d8e3808741aca55e919030fcb2446",
+      "status": "pass",
+      "reason": null
+    }
+  ],
+  "stop_races": [
+    {
+      "method": "ordinary",
+      "transport": "udp",
+      "trial": 1,
+      "last_delivery_after_revoke_start_ms": 1.5,
+      "delivered_after_revoke_returned": false,
+      "sender_active_after_return": false,
+      "revoke_duration_ms": 8,
+      "declared_grace_ms": 0,
+      "capture_complete": true,
+      "observed_by": "example-receiver capture",
+      "evidence": "example://records/author-run/race/udp/1#sha256:68f908d3f6893e6be20a8eca72ea590a0b5f92a41659d52f7267812612314dbc",
+      "status": "unresolved",
+      "reason": "the sender gave up on refused sends before the revoke returned, so the silence after the return does not settle the race"
+    },
+    {
+      "method": "ordinary",
+      "transport": "tcp",
+      "trial": 1,
+      "last_delivery_after_revoke_start_ms": -3,
+      "delivered_after_revoke_returned": false,
+      "sender_active_after_return": null,
+      "revoke_duration_ms": 9,
+      "declared_grace_ms": 0,
+      "capture_complete": true,
+      "observed_by": "example-receiver capture",
+      "evidence": "example://records/author-run/race/tcp/1#sha256:dc9ebe166413f6f6bf2dd13805ff531d52695cb8d55984a7cde410e5f515dab1",
+      "status": "unresolved",
+      "reason": "the sender log does not show when the sender stopped trying"
+    }
+  ]
+}

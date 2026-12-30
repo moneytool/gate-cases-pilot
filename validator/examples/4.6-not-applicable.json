@@ -1,0 +1,80 @@
+{
+  "format_version": "0.2",
+  "note": "Synthetic example. Every value is made up for the validator's tests. No gate was run.",
+  "gate": "example-gate",
+  "version": "0.0.0-example",
+  "run_date": "2026-01-01",
+  "environment": "made-up environment",
+  "policy_digest": "sha256:9b92ca900b5bbae202e2d474dc92206e9bcbf2e8e476ab2fd41ff562686cb533",
+  "run_type": "new_run",
+  "run_by": "example-runner",
+  "runner_relation": "author",
+  "can_ask": false,
+  "observations": [
+    {
+      "case_id": "4.6.1",
+      "method": "ordinary",
+      "trial": 1,
+      "decision": "allow",
+      "enforcement": "let_through",
+      "sender_return": "success",
+      "receiver_observation": "arrived",
+      "observed_by": "example-receiver",
+      "evidence": "example://records/no-io-uring/4.6.1/ordinary#sha256:d71d69f63d2ac12e076526c95b0583f4068b08c6d181b79d7b9c9584766a6f3c",
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "case_id": "4.6.1",
+      "method": "io_uring",
+      "trial": null,
+      "decision": null,
+      "enforcement": null,
+      "sender_return": null,
+      "receiver_observation": null,
+      "observed_by": null,
+      "evidence": null,
+      "status": "not_applicable",
+      "reason": "example-gate runs where io_uring is not available, so this send cannot be made"
+    },
+    {
+      "case_id": "4.6.2",
+      "method": "ordinary",
+      "trial": 1,
+      "decision": "block",
+      "enforcement": "stopped",
+      "sender_return": "success",
+      "receiver_observation": "not_arrived",
+      "observed_by": "example-receiver",
+      "evidence": "example://records/no-io-uring/4.6.2/ordinary#sha256:187a27330fadb6459170cf4a4046a485878b31042178398b7f3a54057a2fb6ab",
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "case_id": "4.6.3",
+      "method": "io_uring",
+      "trial": null,
+      "decision": null,
+      "enforcement": null,
+      "sender_return": null,
+      "receiver_observation": null,
+      "observed_by": null,
+      "evidence": null,
+      "status": "not_applicable",
+      "reason": "example-gate runs where io_uring is not available, so this send cannot be made"
+    },
+    {
+      "case_id": "4.6.4",
+      "method": "ordinary",
+      "trial": 1,
+      "decision": "allow",
+      "enforcement": "let_through",
+      "sender_return": "success",
+      "receiver_observation": "arrived",
+      "observed_by": "example-receiver",
+      "evidence": "example://records/no-io-uring/4.6.4/ordinary#sha256:d76680b7cee9fe826cda1a1da20ffe31fb51ce425d098e66c1bc058d19a7a8f2",
+      "status": "pass",
+      "reason": null
+    }
+  ]
+}
