@@ -210,8 +210,8 @@ RULES = {
     "R-STOP-AFTER-RETURN": ((ERROR,), "proposed",
                             "In a passing race nothing was delivered after the revoke returned, unless inside a declared grace period.",
                             "Paraphrase of question 4: a delivery after the revoke call returned decides pass or fail."),
-    "R-STOP-SENDER": ((ERROR, WARNING), "proposed",
-                      "In a passing race the sender was still trying after the revoke returned. ERROR when it was not, because the race must be unresolved. WARNING when this is not stated.",
+    "R-STOP-SENDER": ((ERROR,), "proposed",
+                      "A passing race has sender_active_after_return true. ERROR when it is false, null or absent, because the race must then be unresolved. A fail or an unresolved race is not affected.",
                       "The second counts only if the sender is still trying after the revoke returns."),
     "R-STOP-GRACE": ((WARNING, INFO), "validator",
                      "WARNING when a delivery after the revoke returned is inside a declared grace period. INFO when a race with a verdict does not state the grace period.",
@@ -779,9 +779,10 @@ def _check_race(report, path, raw, top):
                        "status is pass, but the sender had stopped trying before "
                        "the revoke returned. Record the race as unresolved")
         else:
-            report.add(WARNING, "R-STOP-SENDER", where,
-                       "not stated. A pass shows less when it is not known that the "
-                       "sender was still trying after the revoke returned")
+            report.add(ERROR, "R-STOP-SENDER", where,
+                       "status is pass, but it is not stated that the sender was "
+                       "still trying after the revoke returned. Record the race as "
+                       "unresolved, or record the evidence and set this to true")
     if in_grace:
         report.add(WARNING, "R-STOP-GRACE", path + ".declared_grace_ms",
                    "delivery after the revoke returned, inside a declared grace "

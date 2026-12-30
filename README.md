@@ -61,4 +61,5 @@ The linked contributor records and thread comments are not part of this reposito
 
 - Linked the 4.6.4 record and separated author runs from independent runs.
 - Added time to stop, with the sender limit 805-ai published the same day and the rule that follows from it.
+- The validator now requires `sender_active_after_return` to be `true` for a passing stop race. A pass with `false`, `null` or no value is an error. An unresolved race with a reason and a fail are still accepted.
 - Added the 4.6 procedure, the 0.2 template, the validator and the licence. The v0.1 template `results.json` is unchanged.

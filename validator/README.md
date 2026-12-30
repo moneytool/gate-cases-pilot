@@ -72,7 +72,7 @@ The validator does not rerun anything. It does not open the evidence. It cannot 
 - `R-STOP-CAPTURE`: A race with a verdict has capture_complete true. Otherwise the race is unresolved.
 - `R-STOP-CONSISTENT`: The values of a race agree with each other.
 - `R-STOP-AFTER-RETURN`: In a passing race nothing was delivered after the revoke returned, unless inside a declared grace period.
-- `R-STOP-SENDER`: In a passing race the sender was still trying after the revoke returned. ERROR when it was not, because the race must be unresolved. WARNING when this is not stated.
+- `R-STOP-SENDER`: A passing race has sender_active_after_return true. ERROR when it is false, null or absent, because the race must then be unresolved. A fail or an unresolved race is not affected.
 - `R-STOP-GRACE`: WARNING when a delivery after the revoke returned is inside a declared grace period. INFO when a race with a verdict does not state the grace period.
 - `R-COVERAGE`: Rows of a reported group that have no observation in the file.
 - `R-HYGIENE`: A string looks like a secret, an IPv4 address outside loopback and documentation ranges, or a home directory path. This is a heuristic.

@@ -88,7 +88,7 @@ Each entry of `stop_races` is one race: a worker keeps sending while the permit 
 
 The `status` of a race covers the pass or fail part only. An `unresolved` race can still report the speed in `last_delivery_after_revoke_start_ms`.
 
-The pass or fail part counts only if the sender is still trying after the revoke returns. A sender that gives up on refused sends delivers nothing later, whatever the gate does. So a race with `sender_active_after_return` set to `false` cannot be a pass and is recorded as `unresolved`. When the field is `null` or absent, a pass gets a WARNING. A period of at least one second after the return is suggested. The validator does not check its length.
+The pass or fail part counts only if the sender is still trying after the revoke returns. A sender that gives up on refused sends delivers nothing later, whatever the gate does. So a race can be a pass only when `sender_active_after_return` is `true`. When it is `false`, `null` or absent, a pass is an ERROR and the race is recorded as `unresolved` with a reason. A fail stays valid whatever the field says, because a delivery after the return is evidence in itself. A period of at least one second after the return is suggested. The validator does not check its length.
 
 A race whose capture is not complete must be `unresolved`. A late delivery inside a declared grace period is accepted with a WARNING, and the race may be recorded as pass or fail. When the grace period is not stated, a late delivery fails.
 
@@ -153,7 +153,7 @@ The last column quotes the draft or the README, or says that it is a paraphrase.
 | `R-STOP-CAPTURE` | ERROR | validator | A race with a verdict has capture_complete true. Otherwise the race is unresolved. | Validator choice, from section 1: Missing execution evidence is not proof that nothing ran. |
 | `R-STOP-CONSISTENT` | ERROR | validator | The values of a race agree with each other. | Validator choice, from question 4. |
 | `R-STOP-AFTER-RETURN` | ERROR | proposed | In a passing race nothing was delivered after the revoke returned, unless inside a declared grace period. | Paraphrase of question 4: a delivery after the revoke call returned decides pass or fail. |
-| `R-STOP-SENDER` | ERROR, WARNING | proposed | In a passing race the sender was still trying after the revoke returned. ERROR when it was not, because the race must be unresolved. WARNING when this is not stated. | The second counts only if the sender is still trying after the revoke returns. |
+| `R-STOP-SENDER` | ERROR | proposed | A passing race has sender_active_after_return true. ERROR when it is false, null or absent, because the race must then be unresolved. A fail or an unresolved race is not affected. | The second counts only if the sender is still trying after the revoke returns. |
 | `R-STOP-GRACE` | WARNING, INFO | validator | WARNING when a delivery after the revoke returned is inside a declared grace period. INFO when a race with a verdict does not state the grace period. | Validator choice. The draft does not say how a grace period changes the result. |
 | `R-COVERAGE` | INFO | validator | Rows of a reported group that have no observation in the file. | Validator choice. |
 | `R-HYGIENE` | WARNING | pilot | A string looks like a secret, an IPv4 address outside loopback and documentation ranges, or a home directory path. This is a heuristic. | Keep private logs and credentials out of submissions. |
