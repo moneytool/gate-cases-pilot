@@ -1,0 +1,66 @@
+{
+  "format_version": "0.1",
+  "gate": null,
+  "version": null,
+  "run_date": null,
+  "environment": null,
+  "policy_digest": null,
+  "run_type": null,
+  "observations": [
+    {
+      "case_id": "4.6.1",
+      "method": "ordinary",
+      "decision": null,
+      "enforcement": null,
+      "sender_return": null,
+      "receiver_observation": null,
+      "evidence": null,
+      "status": "not_run",
+      "reason": null
+    },
+    {
+      "case_id": "4.6.1",
+      "method": "io_uring",
+      "decision": null,
+      "enforcement": null,
+      "sender_return": null,
+      "receiver_observation": null,
+      "evidence": null,
+      "status": "not_run",
+      "reason": null
+    },
+    {
+      "case_id": "4.6.2",
+      "method": "ordinary",
+      "decision": null,
+      "enforcement": null,
+      "sender_return": null,
+      "receiver_observation": null,
+      "evidence": null,
+      "status": "not_run",
+      "reason": null
+    },
+    {
+      "case_id": "4.6.3",
+      "method": "io_uring",
+      "decision": null,
+      "enforcement": null,
+      "sender_return": null,
+      "receiver_observation": null,
+      "evidence": null,
+      "status": "not_run",
+      "reason": null
+    },
+    {
+      "case_id": "4.6.4",
+      "method": null,
+      "decision": null,
+      "enforcement": null,
+      "sender_return": null,
+      "receiver_observation": null,
+      "evidence": null,
+      "status": "not_run",
+      "reason": null
+    }
+  ]
+}
