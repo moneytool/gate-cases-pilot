@@ -235,6 +235,18 @@ class CaseRecordTests(CaseSetCase):
         self.write_set({"bad": b"not json"}, os.path.join("set", "archive.json"))
         self.assertEqual(sorted(self.load(path).rows), list(NAMES))
 
+    def test_broken_link_in_a_directory_is_reported(self):
+        """A record that cannot be read must not drop out of the set silently."""
+        path = self.changed_set({}, "linked")
+        try:
+            os.symlink(os.path.join(path, "missing.json"),
+                       os.path.join(path, "EX-09.json"))
+        except (OSError, NotImplementedError):
+            self.skipTest("this system cannot make a symbolic link")
+        outcome = v.load_cases([path])[1]
+        self.assertFalse(outcome["valid"])
+        self.assertEqual([f["rule"] for f in outcome["findings"]], ["R-SET-FILE"])
+
     def test_allow_row_with_one_visible_effect_is_enough(self):
         """An allowed local action can run once and send nothing."""
         mixed = change(case("EX-01"), {"expected.receiver_observation": "not_arrived"})

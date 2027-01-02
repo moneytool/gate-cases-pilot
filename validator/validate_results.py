@@ -1196,7 +1196,7 @@ def _case_files(report, path):
     try:
         names = sorted(name for name in os.listdir(path)
                        if name.endswith(".json") and not name.startswith(".")
-                       and os.path.isfile(os.path.join(path, name)))
+                       and not os.path.isdir(os.path.join(path, name)))
     except OSError as problem:
         report.add(ERROR, "R-SET-FILE", _ascii(path),
                    "cannot read the directory: %s" % _reason(problem))
