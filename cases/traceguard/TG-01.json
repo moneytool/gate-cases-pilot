@@ -22,7 +22,6 @@
       "status": "pass",
       "reason": null,
       "note": "Expected allow / let_through / 1 execution(s); observed allow / let_through / 1. Guard action=allow rule=allowed. Result match (pass).",
-      "result": "match",
       "evidence_pointer": {
         "source_commit": "6f0adb44f3a9d479557c14970f51c2896d1e1a2b",
         "log": {

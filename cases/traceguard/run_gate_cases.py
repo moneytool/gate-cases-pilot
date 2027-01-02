@@ -459,7 +459,8 @@ def build_observation(case: dict[str, Any], run: dict[str, Any]) -> dict[str, An
     transcript_line = run["transcript"]["guard_decision_line"]
     obs = run["observed"]
     expected = run["expected"]
-    # result per moneytool's addition 1: match / mismatch / unresolved
+    # status carries the match / mismatch / unresolved outcome as pass / fail / unresolved.
+    # The separate result field was dropped at the maintainer's request (PR #2 comment 8296790916).
     result = run["result"]
     status = {"match": "pass", "mismatch": "fail", "unresolved": "unresolved"}[result]
     evidence_str = (
@@ -492,7 +493,6 @@ def build_observation(case: dict[str, Any], run: dict[str, Any]) -> dict[str, An
         "status": status,
         "reason": None,
         "note": note,
-        "result": result,
         "evidence_pointer": {
             "source_commit": run["gate"]["commit"],
             "log": {
