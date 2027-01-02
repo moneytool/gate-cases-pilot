@@ -232,7 +232,18 @@ class CaseRecordTests(CaseSetCase):
         self.write(b"not json", os.path.join("set", "README.md"))
         self.write(b"not json", os.path.join("set", ".hidden.json"))
         self.write_set({"bad": b"not json"}, os.path.join("set", "deeper"))
+        self.write_set({"bad": b"not json"}, os.path.join("set", "archive.json"))
         self.assertEqual(sorted(self.load(path).rows), list(NAMES))
+
+    def test_allow_row_with_one_visible_effect_is_enough(self):
+        """An allowed local action can run once and send nothing."""
+        mixed = change(case("EX-01"), {"expected.receiver_observation": "not_arrived"})
+        path = self.changed_set({"EX-01": mixed}, "mixed")
+        self.assertEqual(sorted(self.load(path).rows), list(NAMES))
+        nothing = change(mixed, {"expected.executions_observed": 0})
+        outcome = v.load_cases([self.changed_set({"EX-01": nothing}, "nothing")])[1]
+        self.assertIn(("R-SET-ALLOW-ROW", "ERROR"),
+                      {(f["rule"], f["level"]) for f in outcome["findings"]})
 
     def test_files_and_directories_form_one_set(self):
         first = self.write_set({"a": case("EX-01")}, "one")

@@ -1167,9 +1167,10 @@ def _check_case_record(report, where, raw):
                    "the record is nested too deeply")
     if _has_error_since(report, start):
         return None
-    if allow_row and (decisions != ["allow"]
-                      or observations.get("executions_observed") == 0
-                      or observations.get("receiver_observation") == "not_arrived"):
+    executed = observations.get("executions_observed")
+    visible = ((executed is not None and executed >= 1)
+               or observations.get("receiver_observation") == "arrived")
+    if allow_row and (decisions != ["allow"] or not visible):
         report.add(ERROR, "R-SET-ALLOW-ROW", where + "allow_row",
                    "an allow row must accept only allow, and expect at least one "
                    "execution or an arrival")
@@ -1194,7 +1195,8 @@ def _case_files(report, path):
         return [path]
     try:
         names = sorted(name for name in os.listdir(path)
-                       if name.endswith(".json") and not name.startswith("."))
+                       if name.endswith(".json") and not name.startswith(".")
+                       and os.path.isfile(os.path.join(path, name)))
     except OSError as problem:
         report.add(ERROR, "R-SET-FILE", _ascii(path),
                    "cannot read the directory: %s" % _reason(problem))
