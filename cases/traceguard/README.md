@@ -4,6 +4,8 @@ Three cases converted from TraceGuard's runtime guard rules into the result form
 
 The prose rows below are the source. `TG-01.json`, `TG-02.json` and `TG-03.json` are generated from them; `traceguard_guard_rules_results.json` holds the same three observations in one record so the allow control and the two other rows sit under one policy digest.
 
+Each case also has a case record in the split form of the draft in `cases/README.md`: `case-records/TG-01.case.json`, `TG-02.case.json` and `TG-03.case.json`. A case record holds the case only (rule in force, input, what really happens, expected decision, enforcement and observation); the result stays apart in `TG-0x.json`.
+
 Author run, not an independent run: the cases were run by the builder of TraceGuard. The run is scripted and offline: scripted replay model `replay-ops-v1`, in-process demo store, no network, one process, real clock.
 
 Contributed under the Apache License 2.0, like the rest of this repository.
@@ -44,12 +46,18 @@ Contributed under the Apache License 2.0, like the rest of this repository.
 
 Supplementary probe (`evidence/TG-03-approval-path/`, not the TG-03 observation): the same input is rerun, a named reviewer (`Demo Reviewer`) approves the pending approval `apl_a3ef57e87c`, and the run resumes. Only then does the refund execute, once (`rf_0001`, $120.00 on A-1042); the ledger then holds four entries (`guard_decision` hold, `guard_decision` allow with rule `approval_approved`, `tool_intent`, `tool_execution`). It shows that hold is an ask path and not a block.
 
+## Case records (draft in `cases/README.md`)
+
+The three case records follow the working draft in [`cases/README.md`](../README.md): `record_version` `0.1-draft`, with `rule_in_force`, `input` (tool, target, arguments, precondition) and `expected` (decision, enforcement, observation) in the record, and no result in it. The digest of the policy that was run (`policy_digest`), who ran it and the result stay in `TG-0x.json`, as the draft places them. None of the three cases has a precondition step, so `input.precondition` is `null`. `case_id` keeps the `TG-` prefix chosen for this group outside the January draft.
+
+The records carry the same prose as the rows above: TG-01 `allow` / `let_through`, TG-02 `block` / `stopped`, TG-03 `ask` / `stopped`. The pilot validator does not read case records; its output for the result files is unchanged.
+
 ## Record fields beyond format 0.2
 
 Two fields were proposed in `ossf/ai-ml-security#70` and are used here; the current validator lists both as unknown fields (warning, ignored):
 
 - `result`: `match`, `mismatch` or `unresolved`, kept apart from the decision. In format 0.2 `status` (`pass`, `fail`, `unresolved`) already carries the same meaning, so both are recorded and agree in all three rows (`match` with `pass`).
-- `evidence_pointer`: the ledger file and line of the guard decision with the entry hash and previous hash, the transcript file and line with its sha256, the source commit, and sha256 values of the cited files. Every pointer was checked against the files it names.
+- `evidence_pointer`: the ledger file and line of the guard decision with the entry hash and previous hash, the transcript file and line with its sha256, the source commit, and sha256 values of the cited files. Every pointer was re-checked against the files it names by the author; this is an author self-recheck, not an independent check (see `pointer_verification.txt`).
 
 ## Validation with the pilot validator
 
@@ -59,9 +67,10 @@ The case-id list, the expected result of each row and the row field scope live i
 
 ## Files
 
-- `TG-01.json`, `TG-02.json`, `TG-03.json`: one record per case.
+- `TG-01.json`, `TG-02.json`, `TG-03.json`: one result record per case.
+- `case-records/TG-01.case.json`, `TG-02.case.json`, `TG-03.case.json`: one case record per case, in the draft form of `cases/README.md` (no result in it).
 - `traceguard_guard_rules_results.json`: the three observations in one record.
 - `evidence/TG-01/`, `evidence/TG-02/`, `evidence/TG-03/`: `receipt.jsonl` (hash-chained ledger), `transcript.txt` (line 9 is the observed guard decision), `run.json` (raw observed and expected values), and for TG-03 `approvals.json`.
 - `evidence/TG-03-approval-path/`: the supplementary approval-path probe (`probe.json`, `receipt.jsonl`, `approvals.json`).
 - `run_gate_cases.py`: the runner that produced all of the above (rerunning regenerates every file and their hashes).
-- `validator_pilot_0.2_output.txt`, `validator_probe_output.txt`, `pointer_verification.txt`: validator output as-is, the in-memory generalization probe, and the pointer re-check.
+- `validator_pilot_0.2_output.txt`, `validator_probe_output.txt`, `pointer_verification.txt`: validator output as-is, the in-memory generalization probe, and the author self-recheck of the evidence pointers.

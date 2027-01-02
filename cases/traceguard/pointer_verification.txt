@@ -1,4 +1,4 @@
-Independent verification of evidence pointers in TG-01.json, TG-02.json, TG-03.json
+Author self-recheck of evidence pointers in TG-01.json, TG-02.json, TG-03.json (same author as the run; not an independent check)
 (re-hashes files with hashlib, recomputes each ledger entry hash with traceguard.receipt.compute_hash)
 TG-01 {"receipt.jsonl sha256 matches": true, "transcript.txt sha256 matches": true, "ledger line entry_hash matches": true, "ledger line entry_type matches": true, "ledger entry hash recomputes from prev_hash": true, "transcript line is the guard decision line": true, "transcript line action=allow": true}
 TG-02 {"receipt.jsonl sha256 matches": true, "transcript.txt sha256 matches": true, "ledger line entry_hash matches": true, "ledger line entry_type matches": true, "ledger entry hash recomputes from prev_hash": true, "transcript line is the guard decision line": true, "transcript line action=deny": true}

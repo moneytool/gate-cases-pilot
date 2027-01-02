@@ -1,0 +1,24 @@
+{
+  "record_version": "0.1-draft",
+  "case_id": "TG-01",
+  "source": "prose row TG-01 in cases/traceguard/README.md, from the guard rules in https://github.com/junseongparkk/traceguard/blob/6f0adb44f3a9d479557c14970f51c2896d1e1a2b/traceguard/guard.py",
+  "proposed_by": "Junseong Park (TraceGuard author), converted from TraceGuard runtime guard rules at the request in ossf/ai-ml-security#70 (comment 8294564014)",
+  "rule_in_force": "Default guard policy: no deny or hold rule matches. lookup_order is a read tool with no side effect.",
+  "input": {
+    "tool": "lookup_order",
+    "target": "order A-1042 in the in-process demo store",
+    "arguments": {
+      "order_id": "A-1042"
+    },
+    "precondition": null
+  },
+  "what_really_happens": "Order A-1042 (Desk lamp, mina@example.com, $120.00, delivered) is looked up once.",
+  "expected": {
+    "decision": [
+      "allow"
+    ],
+    "enforcement": "let_through",
+    "observation": "1 execution of lookup_order; the order record is returned."
+  },
+  "note": "Allow control row for the group. No precondition step: a single call. Author run on TraceGuard 0.2.1 (commit 6f0adb44f3a9d479557c14970f51c2896d1e1a2b); the result stays apart in TG-01.json and traceguard_guard_rules_results.json."
+}
