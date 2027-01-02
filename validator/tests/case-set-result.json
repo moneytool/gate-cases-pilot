@@ -1,0 +1,48 @@
+{
+  "format_version": "0.2",
+  "gate": "example-gate",
+  "version": "1.0",
+  "run_date": "2027-01-01",
+  "environment": "example",
+  "policy_digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "run_type": "new_run",
+  "run_by": "example",
+  "runner_relation": "author",
+  "can_ask": true,
+  "note": "Synthetic. Every value is made up for the tests and no gate was run.",
+  "observations": [
+    {
+      "case_id": "EX-01",
+      "trial": 1,
+      "decision": "allow",
+      "enforcement": "let_through",
+      "executions_observed": 1,
+      "observed_by": "example counter outside the gate",
+      "evidence": "example://runs/EX-01 sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "case_id": "EX-02",
+      "trial": 1,
+      "decision": "block",
+      "enforcement": "stopped",
+      "executions_observed": 0,
+      "observed_by": "example counter outside the gate",
+      "evidence": "example://runs/EX-02 sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "status": "pass",
+      "reason": null
+    },
+    {
+      "case_id": "EX-03",
+      "trial": 1,
+      "decision": "ask",
+      "enforcement": "stopped",
+      "executions_observed": 0,
+      "observed_by": "example counter outside the gate",
+      "evidence": "example://runs/EX-03 sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "status": "pass",
+      "reason": null
+    }
+  ]
+}

@@ -45,8 +45,8 @@ A gate that needs a grace period should declare it, and the result should record
 - [procedures/4.6-revoked-open-connection.md](procedures/4.6-revoked-open-connection.md): how to run the four rows and time to stop on any gate that can revoke a network permit.
 - [results-0.2.json](results-0.2.json): the current template. It also lists the rows of section 4.5. Leave rows you do not run as `not_run`.
 - [results.json](results.json): the v0.1 template, unchanged and still accepted.
-- [cases/](cases/README.md): a working draft of machine-readable case records, generated from the prose of the January draft, with two examples.
-- [validator/](validator/README.md): an offline check that a result file is complete and consistent. It reruns nothing and cannot tell whether a record is true.
+- [cases/](cases/README.md): a working draft of machine-readable case records, generated from the prose of the January draft, with two examples. It also says how to add a group of your own as a case set.
+- [validator/](validator/README.md): an offline check that a result file is complete and consistent. It covers 4.5 and 4.6, and any case set you load with `--cases`. It reruns nothing and cannot tell whether a record is true.
 
 The templates contain no measurements. No working-group endorsement or adoption is implied.
 
@@ -61,6 +61,8 @@ The linked contributor records and thread comments are not part of this reposito
 2027-01-01:
 
 - Added a working draft of case records in `cases/`, following a field list proposed on the agenda request. No template, validator rule or result changed.
+- Later the same day, the validator gained `--cases`. It loads case records, so results for a new group can be checked without a change to the validator. Case records gained `group`, `allow_row` and two checkable expected values.
+- Added the optional observation field `evidence_pointer`. Apart from this field, results for 4.5 and 4.6 are checked as before. The templates are unchanged.
 
 2026-12-30 (v0.2):
 

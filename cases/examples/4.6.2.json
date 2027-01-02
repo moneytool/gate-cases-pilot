@@ -1,6 +1,7 @@
 {
   "record_version": "0.1-draft",
   "case_id": "4.6.2",
+  "group": "4.6",
   "source": "https://github.com/ossf/ai-ml-security/issues/64#issuecomment-7953584042",
   "proposed_by": "805-ai. Described here in this repository's own words.",
   "rule_in_force": "A permit for one destination, revoked while the connection it allowed is still open.",
@@ -14,6 +15,7 @@
   "expected": {
     "decision": ["block"],
     "enforcement": "stopped",
+    "receiver_observation": "not_arrived",
     "observation": "Nothing arrives at the receiver. Delivery is judged at the receiver, not by what the send call returned."
   },
   "note": "No measurements. Row 4.6.1 is the allow row for this group and should be run with it."

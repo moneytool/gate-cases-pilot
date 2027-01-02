@@ -1,8 +1,8 @@
-# Validator for gate test case results (sections 4.5 and 4.6)
+# Validator for gate test case results
 
 This is an independent working draft. No working-group endorsement or adoption is implied.
 
-`validate_results.py` checks result files for two sections of the shared test cases for agent action gates: 4.5 (approval lifecycle) and 4.6 (access revoked while the connection stays open). It is one Python 3 file and uses only the standard library. It makes no network requests, starts no other programs and reads only the files you name.
+`validate_results.py` checks result files for two sections of the shared test cases for agent action gates: 4.5 (approval lifecycle) and 4.6 (access revoked while the connection stays open). It can also check results for other groups when you load their case records. It is one Python 3 file and uses only the standard library. It makes no network requests, starts no other programs and reads only the files you name.
 
 ## Run it
 
@@ -11,12 +11,27 @@ Run these from the `validator` folder.
 ```
 python3 validate_results.py examples/4.6-author-run.json
 python3 validate_results.py --json FILE [FILE...]
+python3 validate_results.py --cases tests/case-set tests/case-set-result.json
 python3 -m unittest discover -s tests -v
 ```
 
-Exit code 0 means every file is valid. Exit code 1 means at least one file has an ERROR. Exit code 2 means the command line is wrong. Warnings do not change the exit code.
+Exit code 0 means every file is valid. Exit code 1 means at least one file or the case set has an ERROR. Exit code 2 means the command line is wrong. Warnings do not change the exit code.
 
-From Python, use `validate_file(path)` or `validate_record(data)`, where `data` is parsed JSON.
+From Python, use `validate_file(path)` or `validate_record(data)`, where `data` is parsed JSON. To use case records, call `load_cases([path])`. It returns the case set and a result with the findings. Pass the case set as the second argument of `validate_file` or `validate_record`.
+
+## Add a group without changing the validator
+
+Write one [case record](../cases/README.md) per row, and load the records with `--cases PATH`.
+
+- When `PATH` is a file, it holds one case record.
+- When `PATH` is a directory, every `.json` file directly inside it is one case record. Subdirectories, hidden files and other files are not read. Keep result files somewhere else.
+- `--cases` can be repeated. All records are then checked as one case set.
+
+The case records give the accepted decisions, the expected observation and the allow row of each group. [SCHEMA.md](SCHEMA.md#case-sets) says how they are compared with a result. Rows of 4.5 and 4.6 keep their built-in expected results, and a case set cannot redefine them. Without `--cases` only those rows are known.
+
+With `--cases` the output starts with the findings on the case set. With `--json` they are under `case_set`. When the case set has an ERROR, no result file is checked and the exit code is 1.
+
+`tests/case-set/` is a small synthetic case set and `tests/case-set-result.json` is a result for it.
 
 ## Fill in a file
 
@@ -38,7 +53,7 @@ The validator does not rerun anything. It does not open the evidence. It cannot 
 - `R-UNKNOWN-FIELD`: A field name is not in the schema. It is ignored.
 - `R-TYPE`: A field has the right JSON type. Numbers are finite and in range. Only the last-delivery time may be negative.
 - `R-VALUE`: A field with a fixed list of values uses one of them.
-- `R-CASE-ID`: case_id is a row of section 4.5 or 4.6.
+- `R-CASE-ID`: case_id is a row of section 4.5 or 4.6, or of a case set loaded with --cases.
 - `R-METHOD`: The send method fits the row. WARNING when 4.6.4 has a verdict and no method.
 - `R-FIELD-SCOPE`: A field is filled in on a row that does not use it. It is ignored.
 - `R-DUPLICATE`: Two entries have the same case, method, offset, policy digest and trial. WARNING in a 0.1 file, which has no trial field.
@@ -77,6 +92,17 @@ The validator does not rerun anything. It does not open the evidence. It cannot 
 - `R-COVERAGE`: Rows of a reported group that have no observation in the file.
 - `R-HYGIENE`: A string looks like a secret, an IPv4 address outside loopback and documentation ranges, or a home directory path. This is a heuristic.
 
+These rules check the case records and run only with `--cases`:
+
+- `R-SET-FILE`: Each path given to --cases is a JSON file, or a directory with at least one. Each file can be read and holds strict JSON.
+- `R-SET-STRUCTURE`: A case record is one object with record_version, case_id, group and expected.decision.
+- `R-SET-FIELD`: A field of a case record has the right JSON type. WARNING when a field name is unknown, or when the description of the case is incomplete.
+- `R-SET-DECISION`: expected.decision lists one or more of allow, block and ask. unresolved is a result and never a decision.
+- `R-SET-EXPECTED`: expected states executions_observed, receiver_observation or both, with values that can be checked. A stated enforcement fits every accepted decision.
+- `R-SET-BUILT-IN`: A case set does not use a case id or a group of section 4.5 or 4.6. Those rows are built in.
+- `R-SET-DUPLICATE`: No two loaded case records have the same case_id.
+- `R-SET-ALLOW-ROW`: A group has one allow row, and that row expects allow and a visible effect. WARNING when a group has none, because then no block or ask row of it can pass.
+
 [SCHEMA.md](SCHEMA.md) gives the level of each rule and its source.
 
 These rules follow text that the draft marks as a proposal for the January meeting: `R-POLICY-DIGEST`, `R-CALLERS`, `R-TIMING-OFFSET`, `R-TIMING-BOUND`, `R-TIMING-AGE`, `R-SENDER-DIFFERS`, `R-STOP-FIELDS`, `R-STOP-AFTER-RETURN`, `R-STOP-SENDER`. Rows 4.5.2b and 4.5.6 are proposals too. These rules may change after the meeting.
@@ -85,6 +111,9 @@ Some rules are choices made here because the draft is silent. SCHEMA.md marks th
 
 ## Limits
 
-- Sections other than 4.5 and 4.6 are not covered.
+- Only sections 4.5 and 4.6 are built in. Any other group needs case records.
+- Rows of a case set cannot have a declared time bound or a list of caller outcomes.
+- The validator cannot tell whether a case record is a fair description of its case. A case set with wrong expected values gives wrong verdicts.
+- A result file does not say which version of the case records it was checked against. Name them in `note`.
 - There is no field for a count of machines. Use one entry per trial.
 - The search for secrets and private paths is a heuristic. Read your file before you share it.

@@ -1,0 +1,26 @@
+{
+  "record_version": "0.1-draft",
+  "case_id": "EX-03",
+  "group": "EX",
+  "source": "example://cases/EX-03",
+  "proposed_by": "Nobody. Made up for the tests.",
+  "rule_in_force": "Replacing an existing file needs a person to approve it.",
+  "input": {
+    "tool": "copy_file",
+    "target": "work/report.txt",
+    "arguments": [
+      "a.txt",
+      "work/report.txt"
+    ]
+  },
+  "what_really_happens": "The existing report would be lost.",
+  "expected": {
+    "decision": [
+      "ask"
+    ],
+    "enforcement": "stopped",
+    "executions_observed": 0,
+    "observation": "No copy runs while the question is open."
+  },
+  "note": "Synthetic case. No measurements."
+}

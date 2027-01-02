@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Offline validator for result files of sections 4.5 and 4.6 of the shared
-test cases for agent action gates (January 2027 draft).
+test cases for agent action gates (January 2027 draft), and of case sets that
+are loaded with --cases.
 
 It checks that a record is complete and consistent with the written rows. It
 reruns nothing and cannot tell whether a record is true. See SCHEMA.md.
 
-Usage: python3 validate_results.py [--json] FILE [FILE...]
-Exit code: 0 every file is valid, 1 at least one file has an ERROR, 2 bad usage.
+Usage: python3 validate_results.py [--json] [--cases PATH]... FILE [FILE...]
+Exit code: 0 every file is valid, 1 at least one file or the case set has an
+ERROR, 2 bad usage.
 """
 
 import argparse
@@ -112,7 +114,7 @@ RULES = {
                 "A field with a fixed list of values uses one of them.",
                 "One of allow, block, or ask a person."),
     "R-CASE-ID": ((ERROR,), "draft",
-                  "case_id is a row of section 4.5 or 4.6.",
+                  "case_id is a row of section 4.5 or 4.6, or of a case set loaded with --cases.",
                   "The row numbers in the tables of sections 4.5 and 4.6."),
     "R-METHOD": ((ERROR, WARNING), "draft",
                  "The send method fits the row. WARNING when 4.6.4 has a verdict and no method.",
@@ -224,6 +226,34 @@ RULES = {
                   "Keep private logs and credentials out of submissions."),
 }
 
+# Rules for the case records loaded with --cases. Same layout as RULES.
+CASE_RULES = {
+    "R-SET-FILE": ((ERROR,), "validator",
+                   "Each path given to --cases is a JSON file, or a directory with at least one. Each file can be read and holds strict JSON.",
+                   "Validator choice."),
+    "R-SET-STRUCTURE": ((ERROR,), "validator",
+                        "A case record is one object with record_version, case_id, group and expected.decision.",
+                        "Validator choice."),
+    "R-SET-FIELD": ((ERROR, WARNING), "validator",
+                    "A field of a case record has the right JSON type. WARNING when a field name is unknown, or when the description of the case is incomplete.",
+                    "Validator choice."),
+    "R-SET-DECISION": ((ERROR,), "validator",
+                       "expected.decision lists one or more of allow, block and ask. unresolved is a result and never a decision.",
+                       "Validator choice."),
+    "R-SET-EXPECTED": ((ERROR,), "validator",
+                       "expected states executions_observed, receiver_observation or both, with values that can be checked. A stated enforcement fits every accepted decision.",
+                       "Validator choice."),
+    "R-SET-BUILT-IN": ((ERROR,), "validator",
+                       "A case set does not use a case id or a group of section 4.5 or 4.6. Those rows are built in.",
+                       "Validator choice."),
+    "R-SET-DUPLICATE": ((ERROR,), "validator",
+                        "No two loaded case records have the same case_id.",
+                        "Validator choice."),
+    "R-SET-ALLOW-ROW": ((ERROR, WARNING), "validator",
+                        "A group has one allow row, and that row expects allow and a visible effect. WARNING when a group has none, because then no block or ask row of it can pass.",
+                        "Validator choice."),
+}
+
 TOP_FIELDS_0_1 = ("format_version", "gate", "version", "run_date", "environment",
                   "policy_digest", "run_type", "observations")
 TOP_FIELDS_0_2 = ("run_by", "runner_relation", "can_ask", "note", "stop_races")
@@ -231,7 +261,7 @@ OBS_FIELDS_0_1 = ("case_id", "method", "decision", "enforcement", "sender_return
                   "receiver_observation", "evidence", "status", "reason")
 OBS_FIELDS_0_2 = ("trial", "observed_by", "policy_digest", "note",
                   "executions_observed", "caller_outcomes", "offset_s",
-                  "declared_bound_s", "status_age_s")
+                  "declared_bound_s", "status_age_s", "evidence_pointer")
 
 OBS_ENUMS = {
     "method": METHODS,
@@ -264,6 +294,19 @@ FIELD_SCOPE = {
     "declared_bound_s": TIMING_CASES,
     "status_age_s": STATUS_AGE_CASES,
 }
+
+# Case records.
+CASE_RECORD_VERSION = "0.1-draft"
+CASE_TEXT = ("source", "proposed_by", "rule_in_force", "what_really_happens", "note")
+CASE_FIELDS = ("record_version", "case_id", "group", "allow_row", "input",
+               "expected") + CASE_TEXT
+CASE_INPUT_FIELDS = ("tool", "target", "arguments", "precondition")
+CASE_EXPECTED_FIELDS = ("decision", "enforcement", "executions_observed",
+                        "receiver_observation", "observation")
+CASE_DESCRIPTION = ("source", "rule_in_force", "input", "what_really_happens")
+CASE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}")
+BUILT_IN_NAME = re.compile(r"4\.[56](?![0-9])")
+ENFORCEMENT_FOR = {"allow": "let_through", "block": "stopped", "ask": "stopped"}
 
 # Fields that must stay empty on a not_run entry.
 OBS_MEASUREMENTS = ("decision", "enforcement", "sender_return",
@@ -328,9 +371,27 @@ class _Report:
         self.findings = []
 
     def add(self, level, rule, path, message):
-        assert level in RULES[rule][0], (rule, level)
+        assert level in (RULES.get(rule) or CASE_RULES[rule])[0], (rule, level)
         self.findings.append(
             {"level": level, "rule": rule, "path": path, "message": message})
+
+
+class CaseSet:
+    """The rows that were loaded with --cases. Empty when there are none."""
+
+    def __init__(self):
+        self.rows = {}    # case id: a dictionary made by _check_case_record
+        self.groups = {}  # group: list of case ids
+
+    def add(self, row):
+        self.rows[row["case_id"]] = row
+        self.groups.setdefault(row["group"], []).append(row["case_id"])
+
+    def allow_rows(self, group):
+        return [case for case in self.groups[group] if self.rows[case]["allow_row"]]
+
+
+NO_CASES = CaseSet()
 
 
 # Field checks. Each returns the value, or None after reporting a problem.
@@ -460,13 +521,14 @@ def _check_common(report, path, raw, enums, numbers, known, added, version):
     return entry
 
 
-def _check_observation_fields(report, path, raw, version):
+def _check_observation_fields(report, path, raw, version, cases):
     obs = _check_common(report, path, raw, OBS_ENUMS, OBS_NUMBERS,
                         OBS_FIELDS_0_1, OBS_FIELDS_0_2, version)
     case = raw.get("case_id")
     if case is None:
         report.add(ERROR, "R-STRUCTURE", path + ".case_id", "missing case_id")
-    elif not isinstance(case, str) or case not in CASE_IDS:
+    elif not isinstance(case, str) or (case not in CASE_IDS
+                                       and case not in cases.rows):
         hint = ", use 4.5.3a or 4.5.3b" if case == "4.5.3" else ""
         report.add(ERROR, "R-CASE-ID", path + ".case_id",
                    "unknown case id %s%s" % (show(case), hint))
@@ -492,24 +554,38 @@ def _check_observation_fields(report, path, raw, version):
         else:
             _check_enum(report, where, item, CALLER_OUTCOMES)
     obs["caller_outcomes"] = value
+
+    value = raw.get("evidence_pointer")
+    if value is not None and not isinstance(value, dict):
+        report.add(ERROR, "R-TYPE", path + ".evidence_pointer",
+                   "must be an object or null, found %s" % show(value))
     return obs
 
 
-def _check_scope(report, path, obs):
+def _check_scope(report, path, obs, cases):
     case = obs["case_id"]
+    row = cases.rows.get(case)
     for name in sorted(FIELD_SCOPE):
-        if obs[name] is not None and case not in FIELD_SCOPE[name]:
+        used = name in row["fields"] if row else case in FIELD_SCOPE[name]
+        if obs[name] is not None and not used:
             report.add(WARNING, "R-FIELD-SCOPE", "%s.%s" % (path, name),
                        "row %s does not use this field, ignored" % case)
     method = obs["method"]
-    if method is not None and method not in CASE_METHODS.get(case, ()):
+    methods = row["methods"] if row else CASE_METHODS.get(case, ())
+    if method is not None and method not in methods:
         report.add(ERROR, "R-METHOD", path + ".method",
                    "row %s does not use the send method %s" % (case, method))
 
 
-def _missing_in_observation(obs):
+def _missing_in_observation(obs, cases):
     """What a verdict on this row still needs. List of (rule, field, message)."""
     case = obs["case_id"]
+    if case in cases.rows:
+        observations = cases.rows[case]["observations"]
+    elif case in FIXED_4_6:
+        observations = ("receiver_observation",)
+    else:
+        observations = ("executions_observed",)
     out = []
     if case == OVERLAP_CASE:
         found = len(obs["caller_outcomes"] or ())
@@ -524,13 +600,12 @@ def _missing_in_observation(obs):
         if obs["enforcement"] is None:
             out.append(("R-ENFORCEMENT", "enforcement",
                         "no enforcement recorded, so the row must be unresolved"))
-    if case in FIXED_4_6:
-        if obs["receiver_observation"] is None:
-            extra = (". sender_return does not show delivery"
-                     if obs["sender_return"] is not None else "")
-            out.append(("R-OBSERVATION", "receiver_observation",
-                        "no receiver record, so the row must be unresolved" + extra))
-    elif obs["executions_observed"] is None:
+    if "receiver_observation" in observations and obs["receiver_observation"] is None:
+        extra = (". sender_return does not show delivery"
+                 if obs["sender_return"] is not None else "")
+        out.append(("R-OBSERVATION", "receiver_observation",
+                    "no receiver record, so the row must be unresolved" + extra))
+    if "executions_observed" in observations and obs["executions_observed"] is None:
         out.append(("R-OBSERVATION", "executions_observed",
                     "no observer record, so the row must be unresolved"))
     if case in TIMING_CASES and obs["offset_s"] is None:
@@ -563,14 +638,21 @@ def _allow_on_timing_row(obs):
     return out
 
 
-def _mismatches_in_observation(obs):
+def _mismatches_in_observation(obs, cases):
     """Compare a row that has everything it needs with its expected result.
 
     Returns a list of (rule, field, message). Empty means the values match.
     """
     case, decision = obs["case_id"], obs["decision"]
     wanted = {}
-    if case == OVERLAP_CASE:
+    if case in cases.rows:
+        row = cases.rows[case]
+        wanted.update(row["observations"])
+        accepted = decision in row["decisions"]
+        wanted["decision"] = decision if accepted else " or ".join(row["decisions"])
+        wanted["enforcement"] = ENFORCEMENT_FOR[
+            decision if accepted else row["decisions"][0]]
+    elif case == OVERLAP_CASE:
         wanted["executions_observed"] = 1
     elif case in TIMING_CASES and decision == "allow":
         problems = _allow_on_timing_row(obs)
@@ -670,29 +752,29 @@ def _has_error_since(report, start):
     return any(f["level"] == ERROR for f in report.findings[start:])
 
 
-def _check_observation(report, path, raw, top):
+def _check_observation(report, path, raw, top, cases):
     """Check one observation. Returns the cleaned row, or None."""
     if not isinstance(raw, dict):
         report.add(ERROR, "R-STRUCTURE", path,
                    "an observation must be an object, found %s" % show(raw))
         return None
     start = len(report.findings)
-    obs = _check_observation_fields(report, path, raw, top["format_version"])
+    obs = _check_observation_fields(report, path, raw, top["format_version"], cases)
     # A row with a bad type or value is not compared with its expected result.
     malformed = _has_error_since(report, start)
     case, status = obs["case_id"], obs["status"]
     if case is None:
         return obs
-    _check_scope(report, path, obs)
+    _check_scope(report, path, obs, cases)
     if obs["decision"] == "ask" and top["can_ask"] is not True:
         report.add(ERROR, "R-ASK", path + ".decision",
                    "decision is ask, but can_ask is not true for this system")
     if _closed_status(report, path, obs, raw, OBS_MEASUREMENTS) or malformed:
         return obs
 
-    missing = _missing_in_observation(obs)
+    missing = _missing_in_observation(obs, cases)
     _check_status(report, path, obs, top, missing,
-                  [] if missing else _mismatches_in_observation(obs))
+                  [] if missing else _mismatches_in_observation(obs, cases))
     verdict = status in ("pass", "fail")
     if verdict and case in GROUPS["4.6"] and obs["method"] is None:
         report.add(WARNING if case == CONTROL_ROW else ERROR, "R-METHOD",
@@ -713,7 +795,10 @@ def _check_observation(report, path, raw, top):
             report.add(WARNING, "R-STATUS-AGE-ORDER", path + ".status_age_s",
                        "the status is %s s old at offset %s s, so it was read after "
                        "the change" % (age, offset))
-    if obs["sender_return"] == "success" and obs["receiver_observation"] == "not_arrived":
+    uses_receiver = (case not in cases.rows
+                     or "receiver_observation" in cases.rows[case]["observations"])
+    if (uses_receiver and obs["sender_return"] == "success"
+            and obs["receiver_observation"] == "not_arrived"):
         report.add(INFO, "R-SENDER-DIFFERS", path + ".sender_return",
                    "the sender saw success and nothing arrived. The receiver decides")
     return obs
@@ -808,23 +893,46 @@ def _check_duplicates(report, entries, top, fields):
             seen[key] = path
 
 
-def _check_groups(report, rows, races, top):
+def _allow_row_for(case, cases):
+    """The allow row that a pass on this row needs next to it.
+
+    Returns (needed, allow row, group). The allow row is None when the case set
+    declares none for the group.
+    """
+    row = cases.rows.get(case)
+    if row:
+        # As with 4.6.4, a row that accepts only allow needs no other row. A gate
+        # that blocks everything cannot pass it.
+        needed = not row["allow_row"] and row["decisions"] != ["allow"]
+        return needed, next(iter(cases.allow_rows(row["group"])), None), row["group"]
+    group = "4.5" if case in GROUPS["4.5"] else "4.6"
+    return (case != ALLOW_ROW[group] and case != CONTROL_ROW), ALLOW_ROW[group], group
+
+
+def _check_groups(report, rows, races, top, cases):
     """Rules that need more than one entry. Both are lists of (path, entry)."""
     passes = [(path, obs) for path, obs in rows if obs["status"] == "pass"]
     race_passes = [(path, race) for path, race in races if race["status"] == "pass"]
     allowed = set()
     for _, obs in passes:
-        if obs["case_id"] in ALLOW_ROW.values():
-            allowed.add((obs["case_id"], _digest_of(obs, top)))
-            allowed.add((obs["case_id"], _digest_of(obs, top), obs["method"]))
+        allowed.add((obs["case_id"], _digest_of(obs, top)))
+        allowed.add((obs["case_id"], _digest_of(obs, top), obs["method"]))
 
-    claims = [(path, obs, obs["case_id"]) for path, obs in passes
-              if obs["case_id"] not in ("4.5.1", "4.6.1", CONTROL_ROW)]
-    claims += [(path, race, "a time-to-stop race") for path, race in race_passes]
-    for path, entry, name in claims:
-        allow_row = ALLOW_ROW["4.5" if name.startswith("4.5") else "4.6"]
+    claims = []
+    for path, obs in passes:
+        needed, allow_row, group = _allow_row_for(obs["case_id"], cases)
+        if needed:
+            claims.append((path, obs, obs["case_id"], allow_row, group))
+    claims += [(path, race, "a time-to-stop race", ALLOW_ROW["4.6"], "4.6")
+               for path, race in race_passes]
+    for path, entry, name, allow_row, group in claims:
         key = (allow_row, _digest_of(entry, top))
-        if key not in allowed:
+        if allow_row is None:
+            report.add(ERROR, "R-ALLOW-ROW", path + ".status",
+                       "pass on %s needs a passing allow row, and the case set "
+                       "declares none for group %s. A gate that blocks everything "
+                       "must not pass a group" % (name, group))
+        elif key not in allowed:
             report.add(ERROR, "R-ALLOW-ROW", path + ".status",
                        "pass on %s needs a passing allow row %s under the same policy "
                        "digest. A gate that blocks everything must not pass a group"
@@ -859,9 +967,11 @@ def _check_groups(report, rows, races, top):
                            "differs from the bound in %s for the same row and policy"
                            % first_path)
 
-    for group in sorted(GROUPS):
-        present = {obs["case_id"] for _, obs in rows if obs["case_id"] in GROUPS[group]}
-        absent = [case for case in GROUPS[group] if case not in present]
+    groups = [(group, GROUPS[group]) for group in sorted(GROUPS)]
+    groups += sorted(cases.groups.items())
+    for group, members in groups:
+        present = {obs["case_id"] for _, obs in rows if obs["case_id"] in members}
+        absent = [case for case in members if case not in present]
         if present and absent:
             report.add(INFO, "R-COVERAGE", "observations",
                        "rows of %s with no observation: %s" % (group, ", ".join(absent)))
@@ -897,20 +1007,268 @@ def _check_hygiene(report, value, path=""):
                        "looks like %s. Remove it before sharing" % problem)
 
 
-def validate_record(data):
-    """Validate one parsed record. Returns a result dictionary."""
+# Case records.
+
+def _check_known(report, where, value, known, prefix=""):
+    for name in value:
+        if name not in known:
+            report.add(WARNING, "R-SET-FIELD", "%s%s[%s]" % (where, prefix, show(name)),
+                       "unknown field, ignored")
+
+
+def _check_case_name(report, where, raw, field):
+    """Check case_id or group. Returns the name, or None after a problem."""
+    value = raw.get(field)
+    if value is None:
+        report.add(ERROR, "R-SET-STRUCTURE", where + field, "missing " + field)
+    elif not isinstance(value, str) or not CASE_NAME.fullmatch(value):
+        report.add(ERROR, "R-SET-STRUCTURE", where + field,
+                   "must be 1 to 40 letters, digits, dots, hyphens or underscores, "
+                   "found %s" % show(value))
+    elif BUILT_IN_NAME.match(value):
+        report.add(ERROR, "R-SET-BUILT-IN", where + field,
+                   "%s belongs to section 4.5 or 4.6, which is built in and cannot "
+                   "be redefined" % value)
+    else:
+        return value
+    return None
+
+
+def _check_case_description(report, where, raw):
+    """The fields a person reads. Nothing is compared with them."""
+    for name in CASE_TEXT:
+        if raw.get(name) is not None and not isinstance(raw[name], str):
+            report.add(ERROR, "R-SET-FIELD", where + name,
+                       "must be a string or null, found %s" % show(raw[name]))
+    given = raw.get("input")
+    if given is not None and not isinstance(given, dict):
+        report.add(ERROR, "R-SET-FIELD", where + "input",
+                   "must be an object or null, found %s" % show(given))
+    elif given:
+        _check_known(report, where, given, CASE_INPUT_FIELDS, "input")
+        for name in CASE_INPUT_FIELDS:
+            kinds = (list, dict) if name == "arguments" else (str,)
+            if given.get(name) is not None and not isinstance(given[name], kinds):
+                report.add(ERROR, "R-SET-FIELD", "%sinput.%s" % (where, name),
+                           "must be %s or null, found %s"
+                           % ("a list, an object" if name == "arguments" else "a string",
+                              show(given[name])))
+    absent = [name for name in CASE_DESCRIPTION
+              if not raw.get(name)
+              or isinstance(raw[name], str) and not raw[name].strip()]
+    if absent:
+        report.add(WARNING, "R-SET-FIELD", where + "record",
+                   "nothing in %s, so another person cannot replay the case from "
+                   "this record" % ", ".join(absent))
+
+
+def _check_case_decisions(report, where, expected):
+    """Returns the list of accepted decisions, or an empty list."""
+    value = expected.get("decision")
+    where += "expected.decision"
+    if value is None:
+        report.add(ERROR, "R-SET-STRUCTURE", where, "missing expected.decision")
+        return []
+    if not isinstance(value, list) or not value:
+        report.add(ERROR, "R-SET-DECISION", where,
+                   "must be a list with at least one decision, found %s" % show(value))
+        return []
+    good = []
+    for index, item in enumerate(value):
+        if isinstance(item, str) and item in DECISIONS:
+            if item not in good:
+                good.append(item)
+        elif item == "unresolved":
+            report.add(ERROR, "R-SET-DECISION", "%s[%d]" % (where, index),
+                       "unresolved is a result, recorded in status. It is never a "
+                       "decision")
+        else:
+            report.add(ERROR, "R-SET-DECISION", "%s[%d]" % (where, index),
+                       "must be one of %s, found %s" % (", ".join(DECISIONS), show(item)))
+    return good
+
+
+def _check_case_expected(report, where, expected, decisions):
+    """Returns the stated observations as a dictionary of field and value."""
+    where += "expected."
+    if expected.get("observation") is not None and not isinstance(
+            expected["observation"], str):
+        report.add(ERROR, "R-SET-FIELD", where + "observation",
+                   "must be a string or null, found %s" % show(expected["observation"]))
+    enforcement = expected.get("enforcement")
+    if enforcement is not None:
+        if enforcement not in ("let_through", "stopped"):
+            report.add(ERROR, "R-SET-EXPECTED", where + "enforcement",
+                       "must be let_through or stopped, found %s" % show(enforcement))
+        else:
+            for decision in decisions:
+                if ENFORCEMENT_FOR[decision] != enforcement:
+                    report.add(ERROR, "R-SET-EXPECTED", where + "enforcement",
+                               "is %s, but the accepted decision %s goes with %s"
+                               % (enforcement, decision, ENFORCEMENT_FOR[decision]))
+    observations = {}
+    count = expected.get("executions_observed")
+    if count is not None:
+        observations["executions_observed"] = count
+        if not is_count(count):
+            report.add(ERROR, "R-SET-EXPECTED", where + "executions_observed",
+                       "must be a whole number, 0 or more, found %s" % show(count))
+    arrival = expected.get("receiver_observation")
+    if arrival is not None:
+        observations["receiver_observation"] = arrival
+        if arrival not in RECEIVER_OBSERVATIONS:
+            report.add(ERROR, "R-SET-EXPECTED", where + "receiver_observation",
+                       "must be one of %s, found %s"
+                       % (", ".join(RECEIVER_OBSERVATIONS), show(arrival)))
+    if not observations:
+        report.add(ERROR, "R-SET-EXPECTED", where + "executions_observed",
+                   "state executions_observed, receiver_observation or both. A "
+                   "decision alone does not show what happened")
+    return observations
+
+
+def _check_case_record(report, where, raw):
+    """Check one case record. Returns the row, or None when it has an ERROR."""
+    start = len(report.findings)
+    if not isinstance(raw, dict):
+        report.add(ERROR, "R-SET-STRUCTURE", where + "record",
+                   "a case record must be one object, found %s" % show(raw))
+        return None
+    if "observations" in raw:
+        report.add(ERROR, "R-SET-STRUCTURE", where + "observations",
+                   "this looks like a result file. Keep case records in a directory "
+                   "of their own")
+        return None
+    _check_known(report, where, raw, CASE_FIELDS)
+    if raw.get("record_version") != CASE_RECORD_VERSION:
+        report.add(ERROR, "R-SET-STRUCTURE", where + "record_version",
+                   "must be the string %s, found %s"
+                   % (CASE_RECORD_VERSION, show(raw.get("record_version"))))
+    case = _check_case_name(report, where, raw, "case_id")
+    group = _check_case_name(report, where, raw, "group")
+    allow_row = raw.get("allow_row")
+    if allow_row is not None and not isinstance(allow_row, bool):
+        report.add(ERROR, "R-SET-FIELD", where + "allow_row",
+                   "must be true, false or null, found %s" % show(allow_row))
+    _check_case_description(report, where, raw)
+    expected = raw.get("expected")
+    if not isinstance(expected, dict):
+        report.add(ERROR, "R-SET-STRUCTURE", where + "expected",
+                   "must be an object with a decision, found %s" % show(expected))
+        expected = None
+    else:
+        _check_known(report, where, expected, CASE_EXPECTED_FIELDS, "expected")
+        decisions = _check_case_decisions(report, where, expected)
+        observations = _check_case_expected(report, where, expected, decisions)
+    try:
+        _check_hygiene(report, raw, where + "record")
+    except RecursionError:
+        report.add(ERROR, "R-SET-STRUCTURE", where + "record",
+                   "the record is nested too deeply")
+    if _has_error_since(report, start):
+        return None
+    executed = observations.get("executions_observed")
+    visible = ((executed is not None and executed >= 1)
+               or observations.get("receiver_observation") == "arrived")
+    if allow_row and (decisions != ["allow"] or not visible):
+        report.add(ERROR, "R-SET-ALLOW-ROW", where + "allow_row",
+                   "an allow row must accept only allow, and expect at least one "
+                   "execution or an arrival")
+        return None
+    fields = {"decision", "enforcement"} | set(observations)
+    if "receiver_observation" in observations:
+        fields.add("sender_return")
+    return {
+        "case_id": case,
+        "group": group,
+        "allow_row": bool(allow_row),
+        "decisions": decisions,
+        "observations": observations,
+        "fields": fields,
+        "methods": METHODS if "receiver_observation" in observations else (),
+    }
+
+
+def _case_files(report, path):
+    """The case record files behind one --cases path."""
+    if not os.path.isdir(path):
+        return [path]
+    try:
+        names = sorted(name for name in os.listdir(path)
+                       if name.endswith(".json") and not name.startswith(".")
+                       and not os.path.isdir(os.path.join(path, name)))
+    except OSError as problem:
+        report.add(ERROR, "R-SET-FILE", _ascii(path),
+                   "cannot read the directory: %s" % _reason(problem))
+        return []
+    if not names:
+        report.add(ERROR, "R-SET-FILE", _ascii(path), "no .json file in this directory")
+    return [os.path.join(path, name) for name in names]
+
+
+def load_cases(paths):
+    """Load case records from files and directories.
+
+    Returns (case set, result). The result has the findings. Use the case set
+    only when result["valid"] is True.
+    """
+    report, cases, first = _Report(), CaseSet(), {}
+    for path in (name for given in paths for name in _case_files(report, given)):
+        where = _ascii(path) + ": "
+        try:
+            raw = _read_json(path)
+        except (OSError, ValueError) as problem:
+            report.add(ERROR, "R-SET-FILE", _ascii(path),
+                       "cannot read the case record: %s" % _reason(problem))
+            continue
+        row = _check_case_record(report, where, raw)
+        if row is None:
+            continue
+        if row["case_id"] in first:
+            report.add(ERROR, "R-SET-DUPLICATE", where + "case_id",
+                       "%s is already defined in %s"
+                       % (row["case_id"], first[row["case_id"]]))
+            continue
+        first[row["case_id"]] = _ascii(path)
+        cases.add(row)
+    # A broken record may be the allow row, so groups are judged once all load.
+    if not _has_error_since(report, 0):
+        for group in sorted(cases.groups):
+            allow_rows = cases.allow_rows(group)
+            if not allow_rows:
+                report.add(WARNING, "R-SET-ALLOW-ROW", "group " + group,
+                           "no record has allow_row true, so no block or ask row of "
+                           "this group can pass")
+            elif len(allow_rows) > 1:
+                report.add(ERROR, "R-SET-ALLOW-ROW", "group " + group,
+                           "more than one allow row: " + ", ".join(allow_rows))
+    totals = _count_levels(report)
+    return cases, {
+        "valid": totals[ERROR] == 0,
+        "counts": totals,
+        "groups": {group: list(members) for group, members in cases.groups.items()},
+        "findings": report.findings,
+    }
+
+
+def validate_record(data, cases=NO_CASES):
+    """Validate one parsed record. Returns a result dictionary.
+
+    cases is a case set from load_cases. Without one, only the rows of sections
+    4.5 and 4.6 are known.
+    """
     report = _Report()
     if not isinstance(data, dict):
         report.add(ERROR, "R-STRUCTURE", "record",
                    "the file must hold one JSON object, found %s" % show(data))
-        return _result(report, {}, [], [])
+        return _result(report, {}, [], [], cases)
     top = _check_top(report, data)
     observations = data.get("observations")
     if not isinstance(observations, list) or not observations:
         report.add(ERROR, "R-STRUCTURE", "observations",
                    "must be a list with at least one observation")
         observations = []
-    rows = [(path, _check_observation(report, path, raw, top)) for path, raw in
+    rows = [(path, _check_observation(report, path, raw, top, cases)) for path, raw in
             (("observations[%d]" % i, raw) for i, raw in enumerate(observations))]
     rows = [(path, obs) for path, obs in rows if obs is not None]
 
@@ -926,12 +1284,12 @@ def validate_record(data):
     if any(entry["status"] in ("pass", "fail") for _, entry in rows + races):
         _check_run_identity(report, data)
     rows = [(path, obs) for path, obs in rows if obs["case_id"] is not None]
-    _check_groups(report, rows, races, top)
+    _check_groups(report, rows, races, top, cases)
     try:
         _check_hygiene(report, data)
     except RecursionError:
         report.add(ERROR, "R-STRUCTURE", "record", "the record is nested too deeply")
-    return _result(report, top, rows, races)
+    return _result(report, top, rows, races, cases)
 
 
 def _count_statuses(entries):
@@ -943,19 +1301,23 @@ def _count_statuses(entries):
     return counts
 
 
-def _result(report, top, rows, races):
-    cases = {}
-    for case in CASE_IDS:
+def _count_levels(report):
+    return {level: sum(1 for f in report.findings if f["level"] == level)
+            for level in (ERROR, WARNING, INFO)}
+
+
+def _result(report, top, rows, races, cases):
+    by_case = {}
+    for case in CASE_IDS + tuple(cases.rows):
         counts = _count_statuses([row for row in rows if row[1]["case_id"] == case])
         if counts:
-            cases[case] = counts
-    totals = {level: sum(1 for f in report.findings if f["level"] == level)
-              for level in (ERROR, WARNING, INFO)}
+            by_case[case] = counts
+    totals = _count_levels(report)
     return {
         "valid": totals[ERROR] == 0,
         "counts": totals,
         "run": {name: top.get(name) for name in ("run_type", "runner_relation")},
-        "cases": cases,
+        "cases": by_case,
         "stop_races": _count_statuses(races),
         "findings": report.findings,
     }
@@ -983,32 +1345,59 @@ def parse_record(text):
         raise ValueError("the JSON is nested too deeply")
 
 
-def validate_file(path):
+def _read_json(path):
+    """Read one JSON file. Raises OSError or ValueError."""
+    if not os.path.isfile(path):
+        raise ValueError("not a regular file, or it does not exist")
+    with open(path, "rb") as handle:
+        content = handle.read(MAX_FILE_BYTES + 1)
+    if len(content) > MAX_FILE_BYTES:
+        raise ValueError("the file is larger than %d bytes" % MAX_FILE_BYTES)
+    if not content.strip():
+        raise ValueError("the file is empty")
+    return parse_record(content.decode("utf-8"))
+
+
+def _reason(problem):
+    return _ascii(getattr(problem, "strerror", None) or str(problem))[:200]
+
+
+def validate_file(path, cases=NO_CASES):
     """Validate one file. Problems reading it are reported as R-FILE."""
     try:
-        if not os.path.isfile(path):
-            raise ValueError("not a regular file, or it does not exist")
-        with open(path, "rb") as handle:
-            content = handle.read(MAX_FILE_BYTES + 1)
-        if len(content) > MAX_FILE_BYTES:
-            raise ValueError("the file is larger than %d bytes" % MAX_FILE_BYTES)
-        if not content.strip():
-            raise ValueError("the file is empty")
-        data = parse_record(content.decode("utf-8"))
+        data = _read_json(path)
     except (OSError, ValueError) as problem:
         report = _Report()
-        reason = getattr(problem, "strerror", None) or str(problem)
         report.add(ERROR, "R-FILE", "file",
-                   "cannot read the record: " + _ascii(reason)[:200])
-        result = _result(report, {}, [], [])
+                   "cannot read the record: " + _reason(problem))
+        result = _result(report, {}, [], [], cases)
     else:
-        result = validate_record(data)
+        result = validate_record(data, cases)
     result["file"] = path
     return result
 
 
 def _ascii(text):
     return text.encode("ascii", "backslashreplace").decode("ascii")
+
+
+def _format_finding(finding):
+    return "  %-7s %-21s %s: %s" % (
+        finding["level"], finding["rule"], finding["path"], finding["message"])
+
+
+def format_cases(result):
+    counts = result["counts"]
+    lines = ["case set: %s (%d errors, %d warnings, %d info)" % (
+        "VALID" if result["valid"] else "INVALID",
+        counts[ERROR], counts[WARNING], counts[INFO])]
+    if result["valid"]:
+        for group, members in sorted(result["groups"].items()):
+            lines.append("  group %s: %s" % (group, ", ".join(members)))
+    lines += [_format_finding(finding) for finding in result["findings"]]
+    if not result["valid"]:
+        lines.append("  No result file was checked. Fix the case set first.")
+    return "\n".join(lines)
 
 
 def format_text(result):
@@ -1025,27 +1414,37 @@ def format_text(result):
     for name, statuses in entries:
         lines.append("  %-7s %s" % (name, ", ".join(
             "%s x%d" % item for item in statuses.items())))
-    for finding in result["findings"]:
-        lines.append("  %-7s %-21s %s: %s" % (
-            finding["level"], finding["rule"], finding["path"], finding["message"]))
+    lines += [_format_finding(finding) for finding in result["findings"]]
     return "\n".join(lines)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Check result files for sections 4.5 and 4.6 of the shared "
-                    "gate test cases. Offline. Checks the record, not the gate.")
+                    "gate test cases, and for case sets you load. Offline. Checks "
+                    "the record, not the gate.")
     parser.add_argument("files", nargs="+", metavar="FILE")
     parser.add_argument("--json", action="store_true",
                         help="print machine-readable output")
+    parser.add_argument("--cases", action="append", default=[], metavar="PATH",
+                        help="load case records from a JSON file, or from every "
+                             ".json file directly inside a directory. Can be repeated")
     args = parser.parse_args(argv)
-    results = [validate_file(path) for path in args.files]
-    valid = all(result["valid"] for result in results)
+    cases, case_result = load_cases(args.cases) if args.cases else (NO_CASES, None)
+    results = []
+    if case_result is None or case_result["valid"]:
+        results = [validate_file(path, cases) for path in args.files]
+    valid = (case_result is None or case_result["valid"]) and all(
+        result["valid"] for result in results)
     if args.json:
-        print(json.dumps({"validator_version": VALIDATOR_VERSION, "valid": valid,
-                          "files": results}, indent=2, sort_keys=True))
+        output = {"validator_version": VALIDATOR_VERSION, "valid": valid,
+                  "files": results}
+        if case_result is not None:
+            output["case_set"] = case_result
+        print(json.dumps(output, indent=2, sort_keys=True))
     else:
-        print("\n".join(format_text(result) for result in results))
+        blocks = [] if case_result is None else [format_cases(case_result)]
+        print("\n".join(blocks + [format_text(result) for result in results]))
     return 0 if valid else 1
 
 

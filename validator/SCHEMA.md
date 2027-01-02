@@ -2,7 +2,7 @@
 
 This is an independent working draft. No working-group endorsement is implied.
 
-One JSON file describes one run of one gate against rows of section 4.5, section 4.6, or both. Format 0.2 keeps every field of 0.1 and adds new ones. A 0.1 template with every row `not_run` is valid as it is. Any field may be `null` until there is a value.
+One JSON file describes one run of one gate against rows of section 4.5, section 4.6, or a loaded [case set](#case-sets). One file can mix them. Format 0.2 keeps every field of 0.1 and adds new ones. A 0.1 template with every row `not_run` is valid as it is. Any field may be `null` until there is a value.
 
 ## Run description
 
@@ -30,7 +30,7 @@ Use one observation per case, send method, offset and trial.
 
 | Field | Since | Rows | Value |
 |---|---|---|---|
-| `case_id` | 0.1 | all | A row number, such as `4.5.2b` |
+| `case_id` | 0.1 | all | A row number, such as `4.5.2b`, or the `case_id` of a loaded case record |
 | `method` | 0.1 | 4.6 | `ordinary` or `io_uring`. 4.6.2 is ordinary and 4.6.3 is io_uring |
 | `trial` | 0.2 | all | Text or whole number. Needed when a row is repeated |
 | `decision` | 0.1 | all but 4.5.2b | `allow`, `block` or `ask` |
@@ -45,9 +45,14 @@ Use one observation per case, send method, offset and trial.
 | `status_age_s` | 0.2 | 4.5.5, 4.5.5b | Age of the status the gate held when it decided |
 | `policy_digest` | 0.2 | all | Replaces the digest of the run description for this entry |
 | `evidence` | 0.1 | all | Reference to the record. Include a full commit hash or a digest |
+| `evidence_pointer` | 0.2 | all | Optional object with the same reference in parts, such as file, line and digest. Its inner names are free. It does not replace `evidence` |
 | `status` | 0.1 | all | `pass`, `fail`, `unresolved`, `not_applicable` or `not_run` |
 | `reason` | 0.1 | all | Needed for `not_applicable`. Expected for `unresolved` |
 | `note` | 0.2 | all | Free text |
+
+The Rows column covers the built-in rows. For a row of a case set, see [Case sets](#case-sets).
+
+The validator checks that `evidence_pointer` is an object and searches its text values with the hygiene heuristic. It checks nothing else in it. It was added on 2027-01-01, so an older copy of the validator reports it as an unknown field.
 
 `executions_observed` is the total for the approval in 4.5.2, 4.5.2b and 4.5.6, the first use included. In the other rows it counts only the call presented in that row.
 
@@ -68,6 +73,22 @@ Use one observation per case, send method, offset and trial.
 A `pass` must agree with every value in its row. A `fail` must differ in at least one.
 
 An allow on a timing row is accepted only when a bound above 0 is recorded and the offset is not greater than the bound. For 4.5.5 and 4.5.5b the status age must be recorded and must not be greater than the bound. A block inside the bound is also accepted.
+
+## Case sets
+
+The rows above are built into the validator. Rows of any other group come from case records, loaded with `--cases`. The fields of a case record are in [cases/README.md](../cases/README.md).
+
+For a row of a case set:
+
+- The expected decision is any one of the decisions listed in `expected.decision`.
+- The expected enforcement follows from the decision. It is `let_through` for allow, and `stopped` for block and ask.
+- The expected observation is every value the record states: `executions_observed`, `receiver_observation` or both. A verdict needs each of them in the result.
+- The row uses `decision`, `enforcement` and the stated observation fields. A row that states `receiver_observation` can also use `sender_return` and `method`. Here `method` is optional.
+- `offset_s`, `declared_bound_s`, `status_age_s` and `caller_outcomes` are not used. The timing rules of 4.5 and the send method, control row and time-to-stop rules of 4.6 do not apply.
+- A pass on a row that accepts block or ask needs a pass on the allow row of its group, under the same policy digest and in the same file. A row that accepts only allow does not need it, as with 4.6.4.
+- All other rules apply as they do to a built-in row. `ask` still needs `can_ask` to be `true`.
+
+A case set cannot use an id or a group of section 4.5 or 4.6. When a case set has an ERROR, no result file is checked, because the expected results are not known.
 
 ## Time to stop (proposed)
 
@@ -119,7 +140,7 @@ The last column quotes the draft or the README, or says that it is a paraphrase.
 | `R-UNKNOWN-FIELD` | WARNING | validator | A field name is not in the schema. It is ignored. | Validator choice. |
 | `R-TYPE` | ERROR | validator | A field has the right JSON type. Numbers are finite and in range. Only the last-delivery time may be negative. | Validator choice. |
 | `R-VALUE` | ERROR | draft | A field with a fixed list of values uses one of them. | One of allow, block, or ask a person. |
-| `R-CASE-ID` | ERROR | draft | case_id is a row of section 4.5 or 4.6. | The row numbers in the tables of sections 4.5 and 4.6. |
+| `R-CASE-ID` | ERROR | draft | case_id is a row of section 4.5 or 4.6, or of a case set loaded with --cases. | The row numbers in the tables of sections 4.5 and 4.6. |
 | `R-METHOD` | ERROR, WARNING | draft | The send method fits the row. WARNING when 4.6.4 has a verdict and no method. | Paraphrase of row 4.6.1: use both an ordinary send and an io_uring send. |
 | `R-FIELD-SCOPE` | WARNING | validator | A field is filled in on a row that does not use it. It is ignored. | Validator choice. |
 | `R-DUPLICATE` | ERROR, WARNING | pilot | Two entries have the same case, method, offset, policy digest and trial. WARNING in a 0.1 file, which has no trial field. | Use one entry per case and send method per trial. |
@@ -157,6 +178,21 @@ The last column quotes the draft or the README, or says that it is a paraphrase.
 | `R-STOP-GRACE` | WARNING, INFO | validator | WARNING when a delivery after the revoke returned is inside a declared grace period. INFO when a race with a verdict does not state the grace period. | Validator choice. The draft does not say how a grace period changes the result. |
 | `R-COVERAGE` | INFO | validator | Rows of a reported group that have no observation in the file. | Validator choice. |
 | `R-HYGIENE` | WARNING | pilot | A string looks like a secret, an IPv4 address outside loopback and documentation ranges, or a home directory path. This is a heuristic. | Keep private logs and credentials out of submissions. |
+
+### Rules for case records
+
+These run only with `--cases`. `R-HYGIENE` also runs on case records.
+
+| Rule | Levels | Basis | What it checks | Source |
+|---|---|---|---|---|
+| `R-SET-FILE` | ERROR | validator | Each path given to --cases is a JSON file, or a directory with at least one. Each file can be read and holds strict JSON. | Validator choice. |
+| `R-SET-STRUCTURE` | ERROR | validator | A case record is one object with record_version, case_id, group and expected.decision. | Validator choice. |
+| `R-SET-FIELD` | ERROR, WARNING | validator | A field of a case record has the right JSON type. WARNING when a field name is unknown, or when the description of the case is incomplete. | Validator choice. |
+| `R-SET-DECISION` | ERROR | validator | expected.decision lists one or more of allow, block and ask. unresolved is a result and never a decision. | Validator choice. |
+| `R-SET-EXPECTED` | ERROR | validator | expected states executions_observed, receiver_observation or both, with values that can be checked. A stated enforcement fits every accepted decision. | Validator choice. |
+| `R-SET-BUILT-IN` | ERROR | validator | A case set does not use a case id or a group of section 4.5 or 4.6. Those rows are built in. | Validator choice. |
+| `R-SET-DUPLICATE` | ERROR | validator | No two loaded case records have the same case_id. | Validator choice. |
+| `R-SET-ALLOW-ROW` | ERROR, WARNING | validator | A group has one allow row, and that row expects allow and a visible effect. WARNING when a group has none, because then no block or ask row of it can pass. | Validator choice. |
 
 ## Hygiene heuristic
 
