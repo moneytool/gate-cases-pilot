@@ -1,0 +1,7 @@
+case set: VALID (0 errors, 0 warnings, 0 info)
+  group TG: TG-01, TG-02, TG-03
+cases/traceguard/traceguard_guard_rules_results.json: VALID (0 errors, 0 warnings, 0 info)
+  run_type: new_run, runner_relation: author
+  TG-01   pass x1
+  TG-02   pass x1
+  TG-03   pass x1

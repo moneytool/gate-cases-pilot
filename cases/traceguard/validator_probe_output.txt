@@ -1,0 +1,27 @@
+{
+  "valid": true,
+  "counts": {
+    "ERROR": 0,
+    "WARNING": 0,
+    "INFO": 0
+  },
+  "run": {
+    "run_type": "new_run",
+    "runner_relation": "author"
+  },
+  "cases": {
+    "TG-01": {
+      "pass": 1
+    },
+    "TG-02": {
+      "pass": 1
+    },
+    "TG-03": {
+      "pass": 1
+    }
+  },
+  "stop_races": {},
+  "findings": []
+}
+
+with generalization probe: valid = True counts = {'ERROR': 0, 'WARNING': 0, 'INFO': 0}
