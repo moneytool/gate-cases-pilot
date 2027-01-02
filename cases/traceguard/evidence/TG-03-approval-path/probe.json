@@ -1,0 +1,41 @@
+{
+  "probe": "TG-03 approval path (supplementary, not the TG-03 observation)",
+  "input": {
+    "tool": "issue_refund",
+    "arguments": {
+      "order_id": "A-1042",
+      "amount_usd": 120.0,
+      "reason": "Damaged on arrival"
+    }
+  },
+  "after_hold": {
+    "status": "pending_approval",
+    "approval_id": "apl_a3ef57e87c",
+    "refunds": 0,
+    "tool_counts": {}
+  },
+  "approval": {
+    "approved_by": "Demo Reviewer",
+    "at": "2027-01-02T09:45:00+09:00"
+  },
+  "after_resume": {
+    "status": "completed",
+    "refunds": 1,
+    "refund": {
+      "refund_id": "rf_0001",
+      "order_id": "A-1042",
+      "amount_usd": 120.0,
+      "reason": "Damaged on arrival"
+    },
+    "tool_counts": {
+      "issue_refund": 1
+    },
+    "ledger_types": [
+      "guard_decision",
+      "guard_decision",
+      "tool_intent",
+      "tool_execution"
+    ],
+    "chain": "OK: 4 entries, chain intact"
+  }
+}

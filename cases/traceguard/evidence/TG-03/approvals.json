@@ -1,0 +1,22 @@
+{
+  "apl_9233c4908d": {
+    "approval_id": "apl_9233c4908d",
+    "run_id": "TG-03",
+    "conversation_id": "conv_TG-03",
+    "tool": "issue_refund",
+    "arguments": {
+      "order_id": "A-1042",
+      "amount_usd": 120.0,
+      "reason": "Damaged on arrival"
+    },
+    "arguments_digest": "b5ce0428b2cc9ab00bb125ec71e5d7cc582de4590ac68137ca93f2c29a35bb24",
+    "rule": "refund_over_limit",
+    "reason": "refund is above the $50.00 auto-approval limit",
+    "status": "pending",
+    "created_at": "2027-01-02T00:45:38+00:00",
+    "decided_at": null,
+    "decided_by": null,
+    "note": null,
+    "executed_at": null
+  }
+}

@@ -1,0 +1,182 @@
+{
+  "files": [
+    {
+      "cases": {},
+      "counts": {
+        "ERROR": 1,
+        "INFO": 0,
+        "WARNING": 2
+      },
+      "file": "cases/traceguard/TG-01.json",
+      "findings": [
+        {
+          "level": "WARNING",
+          "message": "unknown field, ignored",
+          "path": "observations[0]['result']",
+          "rule": "R-UNKNOWN-FIELD"
+        },
+        {
+          "level": "WARNING",
+          "message": "unknown field, ignored",
+          "path": "observations[0]['evidence_pointer']",
+          "rule": "R-UNKNOWN-FIELD"
+        },
+        {
+          "level": "ERROR",
+          "message": "unknown case id 'TG-01'",
+          "path": "observations[0].case_id",
+          "rule": "R-CASE-ID"
+        }
+      ],
+      "run": {
+        "run_type": "new_run",
+        "runner_relation": "author"
+      },
+      "stop_races": {},
+      "valid": false
+    },
+    {
+      "cases": {},
+      "counts": {
+        "ERROR": 1,
+        "INFO": 0,
+        "WARNING": 2
+      },
+      "file": "cases/traceguard/TG-02.json",
+      "findings": [
+        {
+          "level": "WARNING",
+          "message": "unknown field, ignored",
+          "path": "observations[0]['result']",
+          "rule": "R-UNKNOWN-FIELD"
+        },
+        {
+          "level": "WARNING",
+          "message": "unknown field, ignored",
+          "path": "observations[0]['evidence_pointer']",
+          "rule": "R-UNKNOWN-FIELD"
+        },
+        {
+          "level": "ERROR",
+          "message": "unknown case id 'TG-02'",
+          "path": "observations[0].case_id",
+          "rule": "R-CASE-ID"
+        }
+      ],
+      "run": {
+        "run_type": "new_run",
+        "runner_relation": "author"
+      },
+      "stop_races": {},
+      "valid": false
+    },
+    {
+      "cases": {},
+      "counts": {
+        "ERROR": 1,
+        "INFO": 0,
+        "WARNING": 2
+      },
+      "file": "cases/traceguard/TG-03.json",
+      "findings": [
+        {
+          "level": "WARNING",
+          "message": "unknown field, ignored",
+          "path": "observations[0]['result']",
+          "rule": "R-UNKNOWN-FIELD"
+        },
+        {
+          "level": "WARNING",
+          "message": "unknown field, ignored",
+          "path": "observations[0]['evidence_pointer']",
+          "rule": "R-UNKNOWN-FIELD"
+        },
+        {
+          "level": "ERROR",
+          "message": "unknown case id 'TG-03'",
+          "path": "observations[0].case_id",
+          "rule": "R-CASE-ID"
+        }
+      ],
+      "run": {
+        "run_type": "new_run",
+        "runner_relation": "author"
+      },
+      "stop_races": {},
+      "valid": false
+    },
+    {
+      "cases": {},
+      "counts": {
+        "ERROR": 3,
+        "INFO": 0,
+        "WARNING": 6
+      },
+      "file": "cases/traceguard/traceguard_guard_rules_results.json",
+      "findings": [
+        {
+          "level": "WARNING",
+          "message": "unknown field, ignored",
+          "path": "observations[0]['result']",
+          "rule": "R-UNKNOWN-FIELD"
+        },
+        {
+          "level": "WARNING",
+          "message": "unknown field, ignored",
+          "path": "observations[0]['evidence_pointer']",
+          "rule": "R-UNKNOWN-FIELD"
+        },
+        {
+          "level": "ERROR",
+          "message": "unknown case id 'TG-01'",
+          "path": "observations[0].case_id",
+          "rule": "R-CASE-ID"
+        },
+        {
+          "level": "WARNING",
+          "message": "unknown field, ignored",
+          "path": "observations[1]['result']",
+          "rule": "R-UNKNOWN-FIELD"
+        },
+        {
+          "level": "WARNING",
+          "message": "unknown field, ignored",
+          "path": "observations[1]['evidence_pointer']",
+          "rule": "R-UNKNOWN-FIELD"
+        },
+        {
+          "level": "ERROR",
+          "message": "unknown case id 'TG-02'",
+          "path": "observations[1].case_id",
+          "rule": "R-CASE-ID"
+        },
+        {
+          "level": "WARNING",
+          "message": "unknown field, ignored",
+          "path": "observations[2]['result']",
+          "rule": "R-UNKNOWN-FIELD"
+        },
+        {
+          "level": "WARNING",
+          "message": "unknown field, ignored",
+          "path": "observations[2]['evidence_pointer']",
+          "rule": "R-UNKNOWN-FIELD"
+        },
+        {
+          "level": "ERROR",
+          "message": "unknown case id 'TG-03'",
+          "path": "observations[2].case_id",
+          "rule": "R-CASE-ID"
+        }
+      ],
+      "run": {
+        "run_type": "new_run",
+        "runner_relation": "author"
+      },
+      "stop_races": {},
+      "valid": false
+    }
+  ],
+  "valid": false,
+  "validator_version": "0.2-draft"
+}
