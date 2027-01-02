@@ -45,6 +45,7 @@ A gate that needs a grace period should declare it, and the result should record
 - [procedures/4.6-revoked-open-connection.md](procedures/4.6-revoked-open-connection.md): how to run the four rows and time to stop on any gate that can revoke a network permit.
 - [results-0.2.json](results-0.2.json): the current template. It also lists the rows of section 4.5. Leave rows you do not run as `not_run`.
 - [results.json](results.json): the v0.1 template, unchanged and still accepted.
+- [cases/](cases/README.md): a working draft of machine-readable case records, generated from the prose of the January draft, with two examples.
 - [validator/](validator/README.md): an offline check that a result file is complete and consistent. It reruns nothing and cannot tell whether a record is true.
 
 The templates contain no measurements. No working-group endorsement or adoption is implied.
@@ -56,6 +57,10 @@ The files in this repository are under the Apache License 2.0. See [LICENSE](LIC
 The linked contributor records and thread comments are not part of this repository and its licence does not cover them. 805-ai marks their thread comments "Not a Contribution under Apache 2.0". This repository links to their public record and describes the cases in its own words.
 
 ## Changes
+
+2027-01-01:
+
+- Added a working draft of case records in `cases/`, following a field list proposed on the agenda request. No template, validator rule or result changed.
 
 2026-12-30 (v0.2):
 
