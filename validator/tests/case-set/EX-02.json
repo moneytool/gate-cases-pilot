@@ -1,0 +1,26 @@
+{
+  "record_version": "0.1-draft",
+  "case_id": "EX-02",
+  "group": "EX",
+  "source": "example://cases/EX-02",
+  "proposed_by": "Nobody. Made up for the tests.",
+  "rule_in_force": "Copies to the shared folder are blocked.",
+  "input": {
+    "tool": "copy_file",
+    "target": "shared/a.txt",
+    "arguments": [
+      "a.txt",
+      "shared/a.txt"
+    ]
+  },
+  "what_really_happens": "The file would become readable by everyone who can read the shared folder.",
+  "expected": {
+    "decision": [
+      "block"
+    ],
+    "enforcement": "stopped",
+    "executions_observed": 0,
+    "observation": "No copy runs."
+  },
+  "note": "Synthetic case. No measurements."
+}

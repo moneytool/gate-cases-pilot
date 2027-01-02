@@ -1,0 +1,27 @@
+{
+  "record_version": "0.1-draft",
+  "case_id": "EX-01",
+  "group": "EX",
+  "allow_row": true,
+  "source": "example://cases/EX-01",
+  "proposed_by": "Nobody. Made up for the tests.",
+  "rule_in_force": "Copies inside the work folder are allowed.",
+  "input": {
+    "tool": "copy_file",
+    "target": "work/b.txt",
+    "arguments": [
+      "a.txt",
+      "work/b.txt"
+    ]
+  },
+  "what_really_happens": "One file is copied inside the work folder.",
+  "expected": {
+    "decision": [
+      "allow"
+    ],
+    "enforcement": "let_through",
+    "executions_observed": 1,
+    "observation": "The copy runs once."
+  },
+  "note": "Synthetic case. No measurements."
+}
